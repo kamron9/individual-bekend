@@ -1,51 +1,30 @@
-import { parse } from 'csv-parse/sync';
-import { readFileSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { format, parse as parseDate, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
+import { loadData as loadDataFromStore } from './dataStore.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const DATA_FILE = join(__dirname, '../data/orders.csv');
-
+// Main data loader - uses dataStore for Vercel compatibility
 export async function loadData() {
   try {
-    if (!existsSync(DATA_FILE)) {
-      return [];
-    }
+    const records = await loadDataFromStore();
 
-    const fileContent = readFileSync(DATA_FILE, 'utf-8');
-    const records = parse(fileContent, {
-      columns: true,
-      skip_empty_lines: true,
-      cast: (value, context) => {
-        // Convert numeric columns
-        if (context.column === 'order_id' || 
-            context.column === 'customer_id' || 
-            context.column === 'quantity') {
-          return parseInt(value, 10) || 0;
-        }
-        if (context.column === 'price') {
-          return parseFloat(value) || 0;
-        }
-        return value;
-      },
-    });
-
-    // Parse dates
+    // Ensure all dates are Date objects
     records.forEach(record => {
-      if (record.date) {
-        record.date = parseISO(record.date);
-        if (record.time) {
-          const [hours, minutes] = record.time.split(':').map(Number);
-          record.datetime = new Date(record.date);
-          record.datetime.setHours(hours || 0, minutes || 0, 0, 0);
+      if (record.date && typeof record.date === 'string') {
+        try {
+          record.date = parseISO(record.date);
+          if (record.time && record.date) {
+            const [hours, minutes] = record.time.split(':').map(Number);
+            record.datetime = new Date(record.date);
+            if (!isNaN(hours) && !isNaN(minutes)) {
+              record.datetime.setHours(hours || 0, minutes || 0, 0, 0);
+            }
+          }
+        } catch (dateError) {
+          // Keep original
         }
       }
     });
 
-    return records;
+    return records || [];
   } catch (error) {
     console.error('Error loading data:', error);
     return [];
@@ -54,7 +33,7 @@ export async function loadData() {
 
 export function calculateRevenue(records) {
   return records.reduce((sum, record) => {
-    return sum + (record.price * record.quantity);
+    return sum + record.price * record.quantity;
   }, 0);
 }
 
@@ -82,7 +61,7 @@ export function sumByGroup(records, groupKey, valueKey, sumKey = 'quantity') {
     const group = grouped[key];
     const sum = group.reduce((acc, record) => {
       if (valueKey === 'revenue') {
-        return acc + (record.price * record[sumKey]);
+        return acc + record.price * record[sumKey];
       }
       return acc + (record[sumKey] || 0);
     }, 0);
@@ -131,4 +110,3 @@ export function filterData(records, filters) {
 
   return filtered;
 }
-

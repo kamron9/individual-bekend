@@ -85,9 +85,12 @@ app.use((req, res) => {
   });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-  console.log(`📊 Restaurant Analytics API v1.0.0`);
-});
+// Only listen in local development, not in Vercel
+if (process.env.VERCEL === undefined) {
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on http://localhost:${PORT}`);
+    console.log(`📊 Restaurant Analytics API v1.0.0`);
+  });
+}
 
 export default app;
