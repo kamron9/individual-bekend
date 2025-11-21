@@ -1,12 +1,12 @@
-import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import express from 'express';
+import { dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
-import statsRoutes from './routes/stats.js';
-import ordersRoutes from './routes/orders.js';
-import exportRoutes from './routes/export.js';
 import eventsRoutes from './routes/events.js';
+import exportRoutes from './routes/export.js';
+import ordersRoutes from './routes/orders.js';
+import statsRoutes from './routes/stats.js';
 
 dotenv.config();
 
@@ -17,10 +17,16 @@ const app = express();
 const PORT = process.env.PORT || 8000;
 
 // Middleware
-app.use(cors({
-  origin: ['http://localhost:3000', 'http://localhost:5173'],
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: [
+      'http://localhost:3000',
+      'http://localhost:5173',
+      'https://individual-front.vercel.app',
+    ],
+    credentials: true,
+  })
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -30,7 +36,7 @@ app.get('/', (req, res) => {
   res.json({
     message: 'Restaurant Order Analytics API',
     version: '1.0.0',
-    platform: 'Node.js/Express'
+    platform: 'Node.js/Express',
   });
 });
 
@@ -49,11 +55,11 @@ app.use('/api/categories', async (req, res) => {
   try {
     const { loadData } = await import('./utils/dataLoader.js');
     const data = await loadData();
-    
+
     if (data.length === 0) {
       return res.json([]);
     }
-    
+
     const categories = [...new Set(data.map(item => item.category))];
     res.json(categories);
   } catch (error) {
@@ -85,4 +91,3 @@ app.listen(PORT, '0.0.0.0', () => {
 });
 
 export default app;
-
